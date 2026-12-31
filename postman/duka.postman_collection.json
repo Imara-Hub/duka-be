@@ -1,0 +1,591 @@
+{
+  "info": {
+    "name": "Duka API: auth and shop",
+    "description": "Start the server with \"yarn dev\", then run the folders in order. Register and Login save the token for the other requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000",
+      "type": "string"
+    },
+    {
+      "key": "phone",
+      "value": "79123456",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "ibanga-2027",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Works",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A new phone each time, so this can be sent again and again.",
+                  "pm.collectionVariables.set('phone', '79' + String(Math.floor(Math.random() * 1e6)).padStart(6, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const { register } = pm.response.json().data;",
+                  "pm.collectionVariables.set('token', register.token);",
+                  "pm.test('the new user is the owner', () => pm.expect(register.user.role).to.eql('OWNER'));",
+                  "pm.test('the shop has a trial end', () => pm.expect(Date.parse(register.user.shop.trialEndsAt)).to.be.above(Date.now()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: RegisterInput!) {\n  register(input: $input) {\n    token\n    user { id name phone role shop { id name linkName trialEndsAt paidUntil } }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"shopName\": \"Chez Aimée\",\n    \"name\": \"Aimée\",\n    \"phone\": \"{{phone}}\",\n    \"password\": \"{{password}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const { login } = pm.response.json().data;",
+                  "pm.collectionVariables.set('token', login.token);",
+                  "pm.test('a token is given', () => pm.expect(login.token).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: LoginInput!) {\n  login(input: $input) { token user { id name role } }\n}",
+                "variables": "{\n  \"input\": {\n    \"phone\": \"{{phone}}\",\n    \"password\": \"{{password}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const { me } = pm.response.json().data;",
+                  "pm.test('it is the user who logged in', () => pm.expect(me.phone).to.eql('+257' + pm.collectionVariables.get('phone')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "{\n  me { id name phone role shop { id name linkName lumicashNumber ecocashNumber trialEndsAt paidUntil } }\n}",
+                "variables": ""
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update shop",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const { updateShop } = pm.response.json().data;",
+                  "pm.test('the shop is changed', () => {",
+                  "  pm.expect(updateShop.name).to.eql('Aimée Mode');",
+                  "  pm.expect(updateShop.lumicashNumber).to.eql('+25779123456');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: UpdateShopInput!) {\n  updateShop(input: $input) { id name linkName lumicashNumber ecocashNumber }\n}",
+                "variables": "{\n  \"input\": {\n    \"name\": \"Aimée Mode\",\n    \"lumicashNumber\": \"79 123 456\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Refused",
+      "item": [
+        {
+          "name": "Register: phone already used",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('refused with PHONE_TAKEN', () => {",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('PHONE_TAKEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: RegisterInput!) {\n  register(input: $input) {\n    token\n    user { id name phone role shop { id name linkName trialEndsAt paidUntil } }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"shopName\": \"Chez Aimée\",\n    \"name\": \"Aimée\",\n    \"phone\": \"{{phone}}\",\n    \"password\": \"{{password}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register: bad fields",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('refused with INVALID_INPUT', () => {",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('INVALID_INPUT');",
+                  "});",
+                  "pm.test('the wrong fields are named', () => {",
+                  "  pm.expect(body.errors[0].extensions.fields).to.have.members(['shopName', 'phone', 'password']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: RegisterInput!) {\n  register(input: $input) {\n    token\n    user { id name phone role shop { id name linkName trialEndsAt paidUntil } }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"shopName\": \" \",\n    \"name\": \"Aimée\",\n    \"phone\": \"123\",\n    \"password\": \"short\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login: wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('refused with INVALID_LOGIN', () => {",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('INVALID_LOGIN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: LoginInput!) {\n  login(input: $input) { token user { id name role } }\n}",
+                "variables": "{\n  \"input\": {\n    \"phone\": \"{{phone}}\",\n    \"password\": \"wrong\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Me: no login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('refused with UNAUTHENTICATED', () => {",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('UNAUTHENTICATED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "{\n  me { id name phone role shop { id name linkName lumicashNumber ecocashNumber trialEndsAt paidUntil } }\n}",
+                "variables": ""
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Me: false token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('refused with UNAUTHENTICATED', () => {",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('UNAUTHENTICATED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "not-a-real-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "{\n  me { id name phone role shop { id name linkName lumicashNumber ecocashNumber trialEndsAt paidUntil } }\n}",
+                "variables": ""
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update shop: no login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('refused with UNAUTHENTICATED', () => {",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('UNAUTHENTICATED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: UpdateShopInput!) {\n  updateShop(input: $input) { id name linkName lumicashNumber ecocashNumber }\n}",
+                "variables": "{\n  \"input\": {\n    \"name\": \"Mine\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login: blocked after 10 wrong tries",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Sends 10 wrong passwords first. This phone is then blocked for 15 minutes:",
+                  "// send \"Register\" again to continue with a new one.",
+                  "const url = pm.collectionVariables.get('baseUrl') + '/graphql';",
+                  "const phone = pm.collectionVariables.get('phone');",
+                  "const query = 'mutation ($input: LoginInput!) { login(input: $input) { token } }';",
+                  "function wrongTry(left) {",
+                  "  if (left === 0) return;",
+                  "  pm.sendRequest({",
+                  "    url,",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ query, variables: { input: { phone, password: 'wrong' } } }) },",
+                  "  }, () => wrongTry(left - 1));",
+                  "}",
+                  "wrongTry(10);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('refused with TOO_MANY_TRIES', () => {",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('TOO_MANY_TRIES');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: LoginInput!) {\n  login(input: $input) { token user { id name role } }\n}",
+                "variables": "{\n  \"input\": {\n    \"phone\": \"{{phone}}\",\n    \"password\": \"{{password}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
