@@ -121,6 +121,21 @@ test('missing, forged and expired logins are refused', async () => {
   }
 });
 
+test('renewing gives 30 more days, and only to a working login', async () => {
+  const { data } = await app.register();
+  const subject = data.register.user.id;
+  const almostOver = jwt.sign({ version: 0 }, JWT_SECRET, { subject, expiresIn: '1h' });
+  const renewed = await app.send('mutation { renewLogin { token } }', {}, almostOver);
+  const { token } = renewed.data.renewLogin;
+  const daysLeft = ((jwt.decode(token) as jwt.JwtPayload).exp! - Date.now() / 1000) / 86_400;
+  assert.ok(daysLeft > 29.9);
+  assert.equal((await app.me(token)).data.me.id, subject);
+
+  await User.updateOne({}, { $inc: { tokenVersion: 1 } });
+  const refused = await app.send('mutation { renewLogin { token } }', {}, token);
+  assert.equal(codeOf(refused), 'UNAUTHENTICATED');
+});
+
 test('a login lasts 30 days', async () => {
   const { data } = await app.register();
   const { iat, exp } = jwt.decode(data.register.token) as jwt.JwtPayload;

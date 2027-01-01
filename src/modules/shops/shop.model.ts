@@ -11,6 +11,8 @@ const shopSchema = new Schema(
     paidUntil: { type: Date, default: null },
     blockedAt: { type: Date, default: null },
     blockReason: { type: String, default: null },
+    // Only used by lockShop.
+    lockCount: { type: Number, required: true, default: 0 },
   },
   { timestamps: true },
 );

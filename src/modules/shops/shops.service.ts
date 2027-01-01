@@ -43,6 +43,16 @@ export async function createShop(
   });
 }
 
+/** Makes other transactions that lock this shop wait for this one, or try again. */
+export async function lockShop(shopId: Types.ObjectId, session: ClientSession) {
+  const { matchedCount } = await Shop.updateOne(
+    { _id: shopId },
+    { $inc: { lockCount: 1 } },
+    { session },
+  );
+  if (matchedCount === 0) throw appError('SHOP_NOT_FOUND');
+}
+
 export async function getShop(shopId: Types.ObjectId) {
   const shop = await Shop.findById(shopId);
   if (!shop) throw appError('SHOP_NOT_FOUND');

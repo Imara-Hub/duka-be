@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 // The app translates these codes. The server never sends text meant for users.
 export type ErrorCode =
   | 'ACCOUNT_DISABLED'
+  | 'CASHIER_LIMIT'
+  | 'CASHIER_NOT_FOUND'
   | 'FORBIDDEN'
   | 'INVALID_INPUT'
   | 'INVALID_LOGIN'

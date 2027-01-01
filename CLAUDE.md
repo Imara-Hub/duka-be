@@ -145,8 +145,8 @@ Months, amount, transaction ID (unique in all of Duka), status `PENDING`, `APPRO
 | Who | Actions |
 |---|---|
 | Everyone | `register`, `login` |
-| Owner and cashier | `me`, `products`, `syncSales`, `sales`, `customers`, `debts`, `addPayment`, `reminderLink`, `acceptOrder`, `refuseOrder` |
-| Owner only | `saveProduct`, `receiveStock`, `correctStock`, `stockHistory`, `lowStock`, `returnItems`, `cancelSale`, `dailyReport`, `profitReport`, `saveCashier`, `updateShop`, `paySubscription` |
+| Owner and cashier | `me`, `renewLogin`, `products`, `syncSales`, `sales`, `customers`, `debts`, `addPayment`, `reminderLink`, `acceptOrder`, `refuseOrder` |
+| Owner only | `saveProduct`, `receiveStock`, `correctStock`, `stockHistory`, `lowStock`, `returnItems`, `cancelSale`, `dailyReport`, `profitReport`, `cashiers`, `saveCashier`, `updateShop`, `paySubscription` |
 | Buyers, no login (later) | `publicShop`, `placeOrder`, `orderStatus` |
 
 - All sales use `syncSales`, online or not. One way in means one set of bugs. Up to 50 sales a call, with an answer for each.
@@ -176,7 +176,7 @@ src/modules/
 1. Resolvers check the login and role, then call a service. They hold no business rules.
 2. Each feature has its own tests.
 3. A file over about 300 lines is split.
-4. One Git branch per step. Idrissa reviews it and merges it into `main`.
+4. One Git branch per step. Idrissa reviews it and merges it into `develop`. `develop` goes into `main` for a release.
 
 ### Tools
 
@@ -188,7 +188,7 @@ src/modules/
 | Checking input | Zod | In use |
 | Login | JWT, bcryptjs | In use |
 | Tests | Node test runner, temporary MongoDB | In use |
-| Tests on each push | GitHub Actions | Step 2 |
+| Tests on each push | GitHub Actions | In use |
 | Photos | Cloudinary | Step 3 |
 | Error alerts | Sentry | Step 8 |
 
@@ -196,7 +196,7 @@ src/modules/
 
 ### Login
 
-A login lasts 30 days and is renewed while the app is used, so an active shop never has to log in again. A password reset or a turned-off account stops it at the next connection.
+A login lasts 30 days and is renewed while the app is used, so an active shop never has to log in again. The app calls `renewLogin` about once a day and keeps the new token. A password reset or a turned-off account stops it at the next connection.
 
 ### Hosting
 
@@ -233,7 +233,7 @@ Each step is finished, tested and approved before the next.
 | Step | What | Finished when |
 |---|---|---|
 | 1. Base | **Done:** sign-up, login, shop, owner and cashier roles, trial dates, error codes | 21 tests pass |
-| 2. Roles | Adding and turning off cashiers, login renewal, automatic tests | A cashier is refused owner actions |
+| 2. Roles | **Done:** adding and turning off cashiers, login renewal, automatic tests | A cashier is refused owner actions (34 tests pass) |
 | 3. Products and stock | Variants, boxes, receiving, corrections, history, alerts | Stock always equals the sum of its movements |
 | 4. Sales | `syncSales`, customers, credit, minimum price | The same sale sent 5 times is saved once |
 | 5. Money | Payments, debts, returns, cancelling, reminder | Debt is right after part payment and return |

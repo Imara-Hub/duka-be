@@ -1,13 +1,12 @@
-import bcrypt from 'bcryptjs';
 import mongoose, { Types } from 'mongoose';
 import { z } from 'zod';
 import { appError, isDuplicateKey } from '../../lib/errors.ts';
 import { nameInput, parseInput, phoneInput } from '../../lib/input.ts';
 import { createShop, makeLinkName } from '../shops/shops.service.ts';
+import { checkPassword, hashPassword, passwordInput } from './password.ts';
 import { readToken, signToken } from './token.ts';
 import { User, type UserDocument } from './user.model.ts';
 
-const HASH_ROUNDS = 10;
 const MAX_TRIES = 10;
 const BLOCK_MS = 15 * 60 * 1000;
 const LINK_NAME_ATTEMPTS = 5;
@@ -16,25 +15,22 @@ const registerInput = z.object({
   shopName: nameInput,
   name: nameInput,
   phone: phoneInput,
-  // bcrypt ignores everything after 72 bytes.
-  password: z
-    .string()
-    .min(8)
-    .refine((value) => Buffer.byteLength(value) <= 72),
+  password: passwordInput,
 });
 
 const loginInput = z.object({ phone: phoneInput, password: z.string().min(1) });
 
 // Compared when the phone is unknown, so both cases take the same time.
-const unknownUserHash = bcrypt.hash('no such user', HASH_ROUNDS);
+const unknownUserHash = hashPassword('no such user');
 
-function session(user: UserDocument, secret: string) {
+/** A new 30-day login. Also used to renew one, so an active phone never has to log in again. */
+export function createSession(user: UserDocument, secret: string) {
   return { token: signToken(user.id, user.tokenVersion, secret), user };
 }
 
 export async function register(input: unknown, secret: string) {
   const { shopName, name, phone, password } = parseInput(registerInput, input);
-  const passwordHash = await bcrypt.hash(password, HASH_ROUNDS);
+  const passwordHash = await hashPassword(password);
 
   for (let attempt = 1; ; attempt++) {
     const user = new User({ shopId: new Types.ObjectId(), name, phone, passwordHash, role: 'OWNER' });
@@ -45,7 +41,7 @@ export async function register(input: unknown, secret: string) {
         await createShop(user.shopId, { ownerId: user._id, name: shopName, linkName }, tx);
         await user.save({ session: tx });
       });
-      return session(user, secret);
+      return createSession(user, secret);
     } catch (error) {
       if (isDuplicateKey(error, 'phone')) throw appError('PHONE_TAKEN');
       if (!isDuplicateKey(error, 'linkName') || attempt === LINK_NAME_ATTEMPTS) throw error;
@@ -79,17 +75,17 @@ export async function login(input: unknown, secret: string) {
 
   const found = await User.findOne({ phone });
   if (!found) {
-    await bcrypt.compare(password, await unknownUserHash);
+    await checkPassword(password, await unknownUserHash);
     throw appError('INVALID_LOGIN');
   }
 
   const user = await countTry(found._id);
   if (!user) throw appError('TOO_MANY_TRIES');
-  if (!(await bcrypt.compare(password, user.passwordHash))) throw appError('INVALID_LOGIN');
+  if (!(await checkPassword(password, user.passwordHash))) throw appError('INVALID_LOGIN');
 
   await User.updateOne({ _id: user._id }, { failedLogins: 0, loginBlockedUntil: null });
   if (!user.active) throw appError('ACCOUNT_DISABLED');
-  return session(user, secret);
+  return createSession(user, secret);
 }
 
 /** Reads the user on every request, so a turned-off account stops at once. */

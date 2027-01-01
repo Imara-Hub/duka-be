@@ -1,0 +1,22 @@
+name: Tests
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      # Node no longer includes Corepack, which reads the Yarn version from package.json.
+      - run: npm install --global corepack && corepack enable
+      - run: yarn install --immutable
+      - run: yarn typecheck
+      - run: yarn test
